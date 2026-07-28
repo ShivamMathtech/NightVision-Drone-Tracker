@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+uploads/*
+outputs/*
+models/*.pt
+!uploads/.gitkeep
+!outputs/.gitkeep
+!models/.gitkeep

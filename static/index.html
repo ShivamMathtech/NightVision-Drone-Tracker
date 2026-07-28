@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NightVision Drone Tracker</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="status-item"><span class="label">SYSTEM STATUS</span><strong class="ok"><i></i> OPERATIONAL</strong></div>
+      <div class="status-item"><span class="label">MISSION TIME</span><strong id="missionTime">00:00:00</strong></div>
+      <div class="status-item"><span class="label">LOCAL TIME</span><strong id="localTime">--:--:--</strong></div>
+      <div class="status-item weather"><span class="label">PROCESSOR</span><strong id="processorState">READY</strong></div>
+      <h1>NIGHT VISION DRONE TRACKER</h1>
+      <div class="status-item"><span class="label">MODEL</span><strong id="modelState">CHECKING</strong></div>
+      <div class="status-item"><span class="label">LINK STATUS</span><strong class="ok">LOCAL</strong></div>
+      <button class="icon-button" id="helpButton" aria-label="Help">?</button>
+    </header>
+
+    <main class="dashboard">
+      <aside class="left-column">
+        <section class="panel radar-panel">
+          <div class="panel-title"><span>RADAR</span><span>360°</span></div>
+          <canvas id="radarCanvas" width="320" height="260"></canvas>
+          <div class="radar-legend"><span>● TRACKED</span><span>▲ CANDIDATE</span></div>
+        </section>
+
+        <section class="panel telemetry">
+          <div class="panel-title">TELEMETRY</div>
+          <div class="metric"><span>TRACK ID</span><strong id="trackId">—</strong></div>
+          <div class="metric"><span>CONFIDENCE</span><strong id="confidenceValue">0%</strong></div>
+          <div class="metric"><span>TARGET LOCK</span><strong id="lockValue">NO</strong></div>
+          <div class="metric"><span>SPEED</span><strong><span id="speedValue">0</span> px/s</strong></div>
+          <div class="metric"><span>DETECTIONS</span><strong id="detectionCount">0</strong></div>
+          <div class="metric"><span>MODE</span><strong id="modeUsed">—</strong></div>
+        </section>
+      </aside>
+
+      <section class="centre-column">
+        <section class="panel live-panel">
+          <div class="feed-header">
+            <span><i class="live-dot"></i> LIVE ANALYSIS</span>
+            <span id="feedStatus">NO VIDEO LOADED</span>
+          </div>
+
+          <div class="video-stage" id="dropZone">
+            <video id="sourceVideo" controls playsinline></video>
+            <img id="trackingPreview" alt="Tracking preview" />
+            <video id="resultVideo" controls playsinline></video>
+            <div class="hud-grid"></div>
+            <div class="crosshair"><span></span></div>
+            <div class="compass">W&nbsp;&nbsp;&nbsp; 285&nbsp;&nbsp;&nbsp; 300&nbsp;&nbsp;&nbsp; NW&nbsp;&nbsp;&nbsp; 330&nbsp;&nbsp;&nbsp; N&nbsp;&nbsp;&nbsp; 030&nbsp;&nbsp;&nbsp; NE</div>
+            <div class="altitude-scale">500<br>400<br>300<br>200<br>100<br>0</div>
+            <div class="upload-overlay" id="uploadOverlay">
+              <div class="drone-mark">✣</div>
+              <h2>Upload Drone Video</h2>
+              <p>Drop an MP4, AVI, MOV, MKV or WebM file here.</p>
+              <button class="primary" id="chooseVideoButton">SELECT VIDEO</button>
+              <input id="videoInput" type="file" accept="video/*,.mkv" hidden />
+              <small>Maximum configured size: 1.5 GB</small>
+            </div>
+            <div class="progress-overlay" id="progressOverlay">
+              <div class="progress-card">
+                <strong id="progressMessage">Initialising tracker</strong>
+                <div class="progress-track"><span id="progressBar"></span></div>
+                <span id="progressValue">0%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="feed-footer">
+            <span>CAMERA: <strong>UPLOAD</strong></span>
+            <span>VIEW: <strong id="viewMode">SOURCE</strong></span>
+            <span>ENGINE: <strong id="engineLabel">AUTO</strong></span>
+            <span>OUTPUT: <strong id="outputResolution">—</strong></span>
+          </div>
+        </section>
+      </section>
+
+      <aside class="right-column">
+        <section class="panel detections-panel">
+          <div class="panel-title"><span>OBJECT DETECTION</span><span id="currentDetections">00</span></div>
+          <div id="detectionRows" class="detection-rows">
+            <div class="detection active"><span class="object-icon">✣</span><span><strong>DRONE CANDIDATE</strong><small>Waiting for video</small></span><em>STANDBY</em></div>
+            <div class="detection"><span class="object-icon">◇</span><span><strong>TRACKING ENGINE</strong><small>Motion / YOLO</small></span><em>READY</em></div>
+          </div>
+        </section>
+
+        <section class="panel map-panel">
+          <div class="panel-title">TRACK MAP</div>
+          <canvas id="trackCanvas" width="360" height="250"></canvas>
+          <div class="map-coordinates">FRAME POSITION <span id="positionValue">—</span></div>
+        </section>
+      </aside>
+
+      <section class="bottom-grid">
+        <section class="panel controls-panel">
+          <div class="panel-title">TRACKING CONTROLS</div>
+          <label>ENGINE
+            <select id="modeSelect">
+              <option value="auto">AUTO</option>
+              <option value="motion">MOTION</option>
+              <option value="yolo">CUSTOM YOLO</option>
+            </select>
+          </label>
+          <label>TARGET CLASS<input id="targetClass" value="drone" /></label>
+          <label class="toggle-row"><input id="nvgToggle" type="checkbox" checked /><span></span> NIGHT VISION</label>
+          <button class="primary full" id="processButton" disabled>START TRACKING</button>
+        </section>
+
+        <section class="panel settings-panel">
+          <div class="panel-title">DETECTION SETTINGS</div>
+          <label>CONFIDENCE <output id="confidenceOutput">35%</output><input id="confidenceRange" type="range" min="5" max="95" value="35" /></label>
+          <label>MINIMUM AREA <output id="areaOutput">90 px²</output><input id="areaRange" type="range" min="10" max="2000" value="90" /></label>
+          <button class="secondary" id="modelButton">UPLOAD CUSTOM .PT MODEL</button>
+          <input id="modelInput" type="file" accept=".pt" hidden />
+        </section>
+
+        <section class="panel target-panel">
+          <div class="panel-title">TARGET INFORMATION</div>
+          <div class="target-body">
+            <div class="target-icon">✣</div>
+            <dl>
+              <div><dt>TYPE</dt><dd id="targetType">DRONE CANDIDATE</dd></div>
+              <div><dt>STATUS</dt><dd id="targetStatus">STANDBY</dd></div>
+              <div><dt>LOCK RATIO</dt><dd id="lockRatio">0%</dd></div>
+              <div><dt>PEAK CONF.</dt><dd id="peakConfidence">0%</dd></div>
+            </dl>
+          </div>
+          <div class="threat" id="threatLevel">THREAT LEVEL: UNASSESSED</div>
+        </section>
+
+        <section class="panel history-panel">
+          <div class="panel-title">TRACKING PROGRESS</div>
+          <canvas id="historyCanvas" width="430" height="160"></canvas>
+          <div class="history-footer"><span>START</span><span>NOW</span></div>
+        </section>
+
+        <section class="panel output-panel">
+          <div class="panel-title">OUTPUT</div>
+          <div class="output-state" id="outputState">No processed video</div>
+          <button class="secondary full" id="showSourceButton" disabled>SHOW SOURCE</button>
+          <button class="secondary full" id="showResultButton" disabled>SHOW RESULT</button>
+          <a class="primary full button-link disabled" id="downloadButton">DOWNLOAD RESULT</a>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="helpDialog">
+    <button class="dialog-close" id="closeHelp">×</button>
+    <h2>How tracking works</h2>
+    <p><strong>AUTO</strong> uses a custom YOLO model when one is uploaded; otherwise it uses motion tracking.</p>
+    <p><strong>MOTION</strong> works without AI weights and performs best with a mostly fixed camera.</p>
+    <p><strong>CUSTOM YOLO</strong> requires a drone detection <code>.pt</code> model trained with Ultralytics.</p>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
